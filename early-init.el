@@ -13,6 +13,18 @@
                            gc-cons-percentage 0.2))))
           100)
 
+;; Avoid running file-name-handler-alist regexes on every `load'/`require' during startup.
+(unless (or (daemonp) noninteractive)
+  (let ((old-file-name-handler-alist file-name-handler-alist))
+    (setq-default file-name-handler-alist nil)
+    (add-hook 'emacs-startup-hook
+              (lambda ()
+                (setq-default file-name-handler-alist
+                              (delete-dups
+                               (append file-name-handler-alist
+                                       old-file-name-handler-alist))))
+              101)))
+
 ;; Keep early startup quiet unless we're debugging init.
 (setq ad-redefinition-action 'accept
       jka-compr-verbose init-file-debug
