@@ -13,6 +13,9 @@
 (use-package pangu-spacing
   :straight t)
 
+(use-package markdown-mode
+  :straight t)
+
 (use-package markdown-ts-mode
   :straight (:type built-in)
   :custom-face
