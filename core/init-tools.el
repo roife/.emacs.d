@@ -159,11 +159,11 @@
   (setq separedit-default-mode 'markdown-ts-mode))
 
 
-;; [emacs-reader] read docs in emacs
-(use-package reader
-  :straight `(reader :type git :host codeberg :repo "MonadicSheep/emacs-reader"
-                     :files (:defaults ,(concat "render-core" module-file-suffix))
-                     :pre-build ("make" "all" "CC=cc" "USE_PKGCONFIG=yes")))
+;; [emureader] read docs in emacs
+(use-package emureader
+  :straight `(emureader :type git :host codeberg :repo "MonadicSheep/emureader"
+                        :files (:defaults ,(concat "emureader-dyn" module-file-suffix))
+                        :pre-build ("make" "all" "CC=cc" "USE_PKGCONFIG=yes")))
 
 ;; [browse-url] Pass a URL to browser
 (use-package browse-url
