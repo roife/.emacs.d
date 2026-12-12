@@ -97,22 +97,6 @@
    magit-diff-use-indicator-faces t
    magit-diff-highlight-trailing nil)
 
-  ;; Exterminate Magit buffers
-  (defun +magit-kill-buffers (&rest _)
-    "Restore window configuration and kill all Magit buffers."
-    (interactive)
-    (magit-restore-window-configuration)
-    (let ((buffers (magit-mode-get-buffers)))
-      (when (eq major-mode 'magit-status-mode)
-        (mapc (lambda (buf)
-                (with-current-buffer buf
-                  (if (and magit-this-process
-                           (eq (process-status magit-this-process) 'run))
-                      (bury-buffer buf)
-                    (kill-buffer buf))))
-              buffers))))
-  (setq magit-bury-buffer-function #'+magit-kill-buffers)
-
   (defun +toggle-magit-difftastic ()
     "Toggle `magit-difftastic-mode' in Magit buffers."
     (interactive)
