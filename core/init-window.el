@@ -14,9 +14,9 @@
 (use-package ace-window
   :straight t
   :custom-face
-  (aw-leading-char-face ((t (:inherit font-lock-keyword-face :bold t :height 3.0))))
-  (aw-minibuffer-leading-char-face ((t (:inherit font-lock-keyword-face :bold t :height 1.0))))
-  :hook ((window-configuration-change . aw-update)) ;; For modeline
+  (aw-leading-char-face ((t (:inherit font-lock-keyword-face :weight bold :height 3.0))))
+  (aw-minibuffer-leading-char-face ((t (:inherit font-lock-keyword-face :weight bold :height 1.0))))
+  :hook (window-configuration-change . aw-update) ;; For modeline
   :config
   (setq aw-scope 'global
         aw-background nil
@@ -40,7 +40,6 @@
 
 ;; [winner] Restore old window configurations
 (use-package winner
-  :commands (winner-undo winner-redo)
   :init
   (setq winner-dont-bind-my-keys t)
   :hook (after-init . winner-mode)
@@ -78,13 +77,11 @@
 
           bookmark-bmenu-mode
           comint-mode
-          compilation-mode
           ibuffer-mode
           help-mode
           tabulated-list-mode
           Buffer-menu-mode
           flymake-diagnostics-buffer-mode
-          osx-dictionary-mode
 
           "^\\*Process List\\*" process-menu-mode
 

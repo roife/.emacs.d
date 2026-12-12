@@ -1,16 +1,7 @@
 ;;; init-ibuffer.el --- Project-aware buffer menu -*- lexical-binding: t; -*-
 
 (use-package ibuffer
-  :straight (:type built-in)
-  :bind (("C-x C-b" . ibuffer)
-         :map ibuffer-mode-map
-         ("RET" . +ibuffer-visit-buffer))
-  :hook (ibuffer-mode . +ibuffer-mode-setup-h)
-  :init
-  (setq ibuffer-human-readable-size t
-        ibuffer-show-empty-filter-groups nil
-        ibuffer-use-other-window t)
-  :config
+  :preface
   (defun +ibuffer-mode-setup-h ()
     "Set up automatic refresh and compact lines in Ibuffer."
     (ibuffer-auto-mode 1)
@@ -24,7 +15,15 @@
               (window (selected-window)))
           (delete-window window)
           (pop-to-buffer-same-window buffer))
-      (ibuffer-visit-buffer))))
+      (ibuffer-visit-buffer)))
+  :bind (("C-x C-b" . ibuffer)
+         :map ibuffer-mode-map
+         ("RET" . +ibuffer-visit-buffer))
+  :hook (ibuffer-mode . +ibuffer-mode-setup-h)
+  :init
+  (setq ibuffer-human-readable-size t
+        ibuffer-show-empty-filter-groups nil
+        ibuffer-use-other-window t))
 
 ;; [ibuffer-project] Group buffers by project root or directory.
 (use-package ibuffer-project
@@ -39,13 +38,7 @@
            (mode . telega-root-mode)
            (mode . telega-image-mode)
            (mode . telega-webpage-mode)
-           (name . "^\\*Telegram")))
-      ("Himalaya"
-       (or (mode . himalaya-list-envelopes-mode)
-           (mode . himalaya-read-message-mode)
-           (mode . himalaya-read-message-raw-mode)
-           (mode . himalaya-message-write-mode)
-           (name . "^\\*Himalaya")))
+           (name . "\\`\\*Telegram")))
       ("Elfeed"
        (or (mode . elfeed-search-mode)
            (mode . elfeed-show-mode)))
@@ -64,7 +57,7 @@
            (mode . apropos-mode)
            (mode . Info-mode)))
       ("Scratch"
-       (name . "\\`\\*scratch\\*")))
+       (name . "\\`\\*scratch\\*\\'")))
     "Filter groups shown before project and temporary buffers.")
 
   (defun +ibuffer-project-filter-groups ()

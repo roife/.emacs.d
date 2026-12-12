@@ -1,11 +1,5 @@
 ;;; -*- lexical-binding: t -*-
 
-;; [org-persist]
-(use-package org-persist
-  :init
-  (setq org-persist-directory (no-littering-expand-var-file-name "org/persist/")))
-
-
 ;; [org]
 (use-package org
   :straight t
@@ -13,13 +7,21 @@
   (calendar find-func format-spec org-macs org-compat org-faces
             org-entities org-fold-core org-fold oc org-keys ol org-table
             org-footnote org-list org-pcomplete org-src org-macro ob t)
+  :preface
+  (defun +org-dabbrev-setup-h ()
+    "Skip Org emphasis delimiters when expanding dabbrevs."
+    (setq-local dabbrev-abbrev-skip-leading-regexp "[=*]"))
   :init
   (setq org-modules '(org-habit)
         org-directory (file-truename "~/Library/CloudStorage/Nutstore-roifewu@gmail.com/org/"))
   :custom-face
   (org-quote ((t (:inherit org-block-begin-line))))
+  (org-drawer ((t (:inherit font-lock-comment-face :height 0.85))))
+  (org-meta-line ((t (:inherit font-lock-comment-face :height 0.85))))
+  (org-block-begin-line ((t (:inherit font-lock-comment-face :height 0.85))))
+  (org-block-end-line ((t (:inherit font-lock-comment-face :height 0.85))))
   :hook ((org-babel-after-execute . org-link-preview-refresh)
-         (org-mode . (lambda () (setq-local dabbrev-abbrev-skip-leading-regexp "[=*]"))))
+         (org-mode . +org-dabbrev-setup-h))
   :config
   (setq
    ;; Recognize a), A), a., and A. as list markers.
@@ -32,7 +34,6 @@
    org-export-with-sub-superscripts '{}
 
    ;; prettify
-   ;; org-startup-indented t
    ;; Respect #+startup visibility, archived trees, drawers, and hidden blocks.
    org-startup-folded nil
    org-pretty-entities t
@@ -101,7 +102,7 @@
       '(warning org-link)))
   (org-link-set-parameters "file" :face #'+org-file-link-face)
 
-  (define-key org-src-mode-map (kbd "C-c C-c") #'org-edit-src-exit)
+  (keymap-set org-src-mode-map "C-c C-c" #'org-edit-src-exit)
 
   (add-hook! meow-insert-exit-hook
     (defun +org-realign-table-maybe-h ()
@@ -114,26 +115,6 @@
               (inhibit-message t))
           (org-table-align)
           (goto-char point)))))
-
-  ;; Give custom blocks such as #+begin_question the usual block face.
-  ;; (defun +org-fontify-special-blocks (limit)
-  ;;   "Add `org-block' to special block contents found before LIMIT."
-  ;;   (let ((case-fold-search t))
-  ;;     (while (re-search-forward "^[ \t]*#\\+begin_\\S-+" limit t)
-  ;;       (let ((block (save-excursion
-  ;;                      (beginning-of-line)
-  ;;                      (org-element-at-point))))
-  ;;         (when (eq (org-element-type block) 'special-block)
-  ;;           (when-let* ((begin (org-element-property :contents-begin block))
-  ;;                       (end (org-element-property :contents-end block)))
-  ;;             (add-face-text-property begin end 'org-block t))))))
-  ;;   nil)
-  ;; (font-lock-add-keywords 'org-mode '((+org-fontify-special-blocks)) 'append)
-
-  ;; Keep drawer and block delimiter faces compact after theme loading.
-  (dolist (face '(org-drawer org-meta-line org-block-begin-line org-block-end-line))
-    (set-face-attribute face nil :inherit 'font-lock-comment-face)
-    (set-face-attribute face nil :height 0.85))
 
   ;; Cycle the visible parent heading when point is in or just past folded text.
   (add-hook! org-cycle-tab-first-hook
@@ -172,7 +153,8 @@
   :require-incrementally t
   :after org
   :init
-  (setf (alist-get 'mermaid org-babel-load-languages) t)
+  (with-eval-after-load 'org
+    (setf (alist-get 'mermaid org-babel-load-languages) t))
   :config
   (setq ob-mermaid-default-config-file
         (no-littering-expand-etc-file-name "mermaid/config.json")))

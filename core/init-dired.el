@@ -18,16 +18,15 @@
    ;; free disk
    dired-free-space nil)
 
-  (when (eq system-type 'darwin)
-    (if (executable-find "gls")
-        (setq insert-directory-program "gls") ; Use GNU ls as `gls' from `coreutils' if available.
-      ;; Suppress the warning: `ls does not support --dired'.
-      (setq dired-use-ls-dired nil)))
-
-  (when (or (not (eq system-type 'darwin)) (executable-find "gls"))
-    (setq ls-lisp-use-insert-directory-program t ; Using `insert-directory-program'
-          ;; Show directory first
-          dired-listing-switches "-alh --group-directories-first")))
+  (let ((gls (and (eq system-type 'darwin) (executable-find "gls"))))
+    (when (eq system-type 'darwin)
+      (if gls
+          (setq insert-directory-program gls) ; Use GNU ls as `gls' from `coreutils' if available.
+        ;; Suppress the warning: `ls does not support --dired'.
+        (setq dired-use-ls-dired nil)))
+    (when (or (not (eq system-type 'darwin)) gls)
+      ;; Show directories first
+      (setq dired-listing-switches "-alh --group-directories-first"))))
 
 ;; [dired-git-info] Show git info in dired
 (use-package dired-git-info
@@ -68,27 +67,28 @@
 
 
 ;; [dired-hacks] Several additional extensions for dired
+(use-package f :straight t)
+
 (use-package dired-hacks
-  :straight (:host github :repo "roife/dired-hacks" :branch "fix/collapse-subtree")
+  :straight (:host github :repo "roife/dired-hacks" :branch "fix/collapse-subtree"))
+
+(use-package dired-subtree
   :after dired
-  :init
-  (use-package dired-subtree
-    :bind (:map dired-mode-map
-                ("TAB" . dired-subtree-toggle))
-    :config
-    (setq dired-subtree-line-prefix "  |  "))
+  :bind (:map dired-mode-map
+              ("TAB" . dired-subtree-toggle))
+  :config
+  (setq dired-subtree-line-prefix "  |  "))
 
-  ;; TODO: remove it
-  (use-package f :straight t :demand t)
+(use-package dired-collapse
+  :after dired
+  :custom-face
+  (dired-collapse-shadow ((t (:inherit diredfl-dir-name))))
+  :hook (dired-mode . dired-collapse-mode))
 
-  (use-package dired-collapse
-    :custom-face
-    (dired-collapse-shadow ((t (:inherit diredfl-dir-name))))
-    :hook (dired-mode . dired-collapse-mode))
-
-  (use-package dired-narrow
-    :bind (:map dired-mode-map
-                (";" . dired-narrow-fuzzy))))
+(use-package dired-narrow
+  :after dired
+  :bind (:map dired-mode-map
+              (";" . dired-narrow-fuzzy)))
 
 
 ;; [ffx] `dired-collapse'-style folding for file-name completion.

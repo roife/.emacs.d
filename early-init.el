@@ -20,6 +20,7 @@
       native-comp-warning-on-missing-source init-file-debug
       native-comp-async-on-battery-power nil
       warning-suppress-types '((defvaralias) (lexical-binding))
+      warning-suppress-log-types '((comp))
       warning-inhibit-types '((files missing-lexbind-cookie)))
 
 ;; Larger process output buffer (mainly for LSP).
@@ -33,14 +34,12 @@
 
 ;; Inhibit startup screen & message
 (setq inhibit-startup-screen t
-      inhibit-startup-echo-area-message t
       inhibit-startup-buffer-menu t
       inhibit-x-resources t
       inhibit-default-init t
       initial-scratch-message nil
       initial-major-mode 'fundamental-mode)
 (advice-add #'display-startup-echo-area-message :override #'ignore)
-(advice-add #'display-startup-screen :override #'ignore)
 
 ;; Suppress flashing at startup
 (setq-default inhibit-redisplay t
@@ -50,7 +49,8 @@
             (setq-default inhibit-redisplay nil
                           inhibit-message nil)
             (unless (daemonp)
-              (redraw-frame))))
+              (redraw-frame)))
+          -100)
 
 ;; Inhibit package.el initialization
 (setq package-enable-at-startup nil)

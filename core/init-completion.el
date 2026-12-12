@@ -8,7 +8,7 @@
               ("TAB" . minibuffer-complete)
               ("<tab>" . minibuffer-complete)
               ("C-<return>" . vertico-exit-input))
-  :hook ((after-init . vertico-mode))
+  :hook (after-init . vertico-mode)
   :config
   (setq vertico-cycle t
         vertico-count 15))
@@ -36,10 +36,8 @@
   :config
   (setq vertico-buffer-display-action '(display-buffer-in-direction
                                         (direction . below)
-                                        (window-height . 0.5)))
-  (defadvice! +vertico-buffer-disbale-mode-line ()
-    :before #'vertico-buffer--setup
-    (mode-line-invisible-mode)))
+                                        (window-height . 0.5)
+                                        (window-parameters (mode-line-format . none)))))
 
 
 ;;; Matching styles
@@ -114,7 +112,8 @@
 
 (use-package embark-consult
   :straight t
-  :after (embark consult))
+  :after (embark consult)
+  :demand t)
 
 
 (use-package consult
@@ -138,11 +137,7 @@
          ("C-c d f"                             . consult-fd)
          :map minibuffer-mode-map
          ("C-r"                                 . consult-history))
-  :config
-  (setq consult-narrow-key "<"
-        consult-async-min-input 1
-        consult-async-refresh-delay 0.05)
-
+  :init
   ;; [consult-register] Configure the register formatting.
   (setq register-preview-delay 0.5
         register-preview-function #'consult-register-format)
@@ -152,6 +147,10 @@
   ;; [consult-xref] Use Consult to select xref locations with preview
   (setq xref-show-xrefs-function #'consult-xref
         xref-show-definitions-function #'consult-xref)
+  :config
+  (setq consult-narrow-key "<"
+        consult-async-min-input 1
+        consult-async-refresh-delay 0.05)
 
   ;; better preview
   (consult-customize
@@ -211,9 +210,18 @@
 
 (use-package corfu
   :straight (:files (:defaults "extensions/*.el"))
-  :hook (((prog-mode conf-mode yaml-mode shell-mode eshell-mode text-mode
+  :preface
+  (defun +corfu-disable-auto-h ()
+    "Disable automatic Corfu popups in interactive shell buffers."
+    (setq-local corfu-auto nil))
+
+  (defun +corfu-enable-in-minibuffer ()
+    "Enable Corfu in the minibuffer if `completion-at-point' is bound."
+    (when (where-is-internal #'completion-at-point (list (current-local-map)))
+      (corfu-mode 1)))
+  :hook (((prog-mode conf-mode yaml-ts-mode shell-mode eshell-mode text-mode
                      agent-shell-mode agent-shell-viewport-edit-mode) . corfu-mode)
-         ((eshell-mode shell-mode) . (lambda () (setq-local corfu-auto nil)))
+         ((eshell-mode shell-mode) . +corfu-disable-auto-h)
          (minibuffer-setup . +corfu-enable-in-minibuffer))
   :bind (:map corfu-map
               ("TAB" . corfu-complete)
@@ -237,15 +245,11 @@
        (let ((completion-extra-properties extras)
              completion-cycle-threshold completion-cycling)
          (consult-completion-in-region beg end table pred)))))
-  (add-to-list 'corfu-continue-commands #'+corfu-move-to-minibuffer)
-
-  (defun +corfu-enable-in-minibuffer ()
-    "Enable Corfu in the minibuffer if `completion-at-point' is bound."
-    (when (where-is-internal #'completion-at-point (list (current-local-map)))
-      (corfu-mode 1))))
+  (add-to-list 'corfu-continue-commands #'+corfu-move-to-minibuffer))
 
 (use-package corfu-history
   :after corfu
+  :demand t
   :config
   (corfu-history-mode 1)
   (with-eval-after-load 'savehist
@@ -253,6 +257,7 @@
 
 (use-package corfu-popupinfo
   :after corfu
+  :demand t
   :config
   (corfu-popupinfo-mode 1)
   (setq corfu-popupinfo-delay '(1.0 . 1.0)))

@@ -2,7 +2,6 @@
 (use-package telega
   :straight (:host github :repo "zevlg/telega.el"
                    :files (:defaults "contrib/*.el" "etc"))
-  :commands +telega-toggle-work-mode
   :require-incrementally
   (password-cache cl-lib find-func emacsbug
                   telega-customize telega-server telega-root telega-ins
@@ -41,7 +40,7 @@
   (telega-msg-heading ((t (:inherit hl-line :background unspecified))))
   (telega-msg-inline-reply ((t (:inherit (hl-line font-lock-function-name-face)))))
   (telega-msg-inline-forward ((t (:inherit (hl-line font-lock-type-face)))))
-  (telega-msg-self-title ((t (:bold t :italic t))))
+  (telega-msg-self-title ((t (:weight bold :slant italic))))
   :bind (:map telega-chat-button-map
               ("h" . nil)
               :map telega-chat-mode-map
@@ -142,7 +141,8 @@
   (add-hook! telega-chat-mode-hook
     (defun +telega-disable-visual-fill-column-h ()
       "Disable visual fill column in Telega chat buffers."
-      (visual-fill-column-mode -1)))
+      (when (bound-and-true-p visual-fill-column-mode)
+        (visual-fill-column-mode -1))))
 
   (telega-root-auto-fill-mode -1)
   (remove-hook 'telega-chat-mode-hook #'telega-chat-auto-fill-mode)
@@ -222,7 +222,8 @@
 
   ;; HACK: Work around upstream bot command completion returning nested lists.
   ;; Each mapped candidate list is freshly allocated, so `mapcan' is safe here.
-  (defun telega-completions--bot-commands (chat)
+  (defadvice! +telega-completions--bot-commands-a (chat)
+    :override #'telega-completions--bot-commands
     "Return bot command completion candidates for CHAT."
     (let* ((info (telega-chat--info chat))
            (telega-full-info-offline-p nil)
@@ -296,11 +297,10 @@
   ;; HACK: preview stickers with vertico
   (defadvice! +telega-stickerset-preview-with-vertico-a (fn &rest args)
     :around #'telega-stickerset--minibuf-post-command
-    (cl-letf (((symbol-function #'completion-all-sorted-completions)
+    (cl-letf (((symbol-function 'completion-all-sorted-completions)
                (lambda (&rest _)
                  (list (vertico--candidate)))))
-      (apply fn args)))
-  )
+      (apply fn args))))
 
 
 (use-package telega-dired-dwim
@@ -325,9 +325,9 @@
   (setq chirp-cache-directory (no-littering-expand-var-file-name "chirp/")
         chirp-compose-temporary-directory
         (no-littering-expand-var-file-name "chirp/compose/"))
+  :config
   (make-directory chirp-cache-directory t)
   (make-directory chirp-compose-temporary-directory t)
-  :config
   (setq chirp-show-avatars nil
         chirp-show-tweet-media nil
         chirp-tweet-separator ""

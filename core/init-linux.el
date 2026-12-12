@@ -14,21 +14,22 @@
     ;; Keep the existing dark default when the desktop has no preference.
     (+system-appearance-changed (if (eq value 2) 'light 'dark))))
 
-(add-hook! 'after-make-frame-functions :call-immediately
+(add-hook! after-make-frame-functions :call-immediately
   (defun +linux-setup-appearance (&optional _frame)
     "Subscribe to desktop appearance changes and read the current setting."
-    (when (and (require 'dbus nil t) (fboundp 'dbus-register-signal))
+    (when (and (not +linux-appearance-signal)
+               (require 'dbus nil t)
+               (fboundp 'dbus-register-signal))
       ;; Headless sessions and builds without a session bus still start normally.
-      ;; Retry on frame creation, which also refreshes the daemon's initial theme.
+      ;; Retry on frame creation until D-Bus registration succeeds.
       (condition-case nil
           (progn
-            (unless +linux-appearance-signal
-              (setq +linux-appearance-signal
-                    (dbus-register-signal
-                     :session "org.freedesktop.portal.Desktop"
-                     "/org/freedesktop/portal/desktop"
-                     "org.freedesktop.portal.Settings" "SettingChanged"
-                     #'+linux-appearance-changed)))
+            (setq +linux-appearance-signal
+                  (dbus-register-signal
+                   :session "org.freedesktop.portal.Desktop"
+                   "/org/freedesktop/portal/desktop"
+                   "org.freedesktop.portal.Settings" "SettingChanged"
+                   #'+linux-appearance-changed))
             (+linux-appearance-changed
              "org.freedesktop.appearance" "color-scheme"
              (dbus-call-method

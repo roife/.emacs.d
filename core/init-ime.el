@@ -85,16 +85,15 @@
                  (eql (point) +sis-inline-pending-space-pos))
       (+sis-inline-clear-space)))
 
-  (add-hook! sis-inline-mode-hook
-    (defun +sis-inline-remove-redundant-space ()
-      (when-let* ((pos +sis-inline-pending-space-pos))
-        ;; A composing input method may not have inserted anything yet.
-        (unless (= (point) pos)
-          (+sis-inline-clear-space)
-          (when (and (> (point) pos)
-                     (eq (char-before pos) ?\s)
-                     (memq (char-after pos) +sis-chinese-punc-chars))
-            (delete-region (1- pos) pos))))))
+  (defun +sis-inline-remove-redundant-space ()
+    (when-let* ((pos +sis-inline-pending-space-pos))
+      ;; A composing input method may not have inserted anything yet.
+      (unless (= (point) pos)
+        (+sis-inline-clear-space)
+        (when (and (> (point) pos)
+                   (eq (char-before pos) ?\s)
+                   (memq (char-after pos) +sis-chinese-punc-chars))
+          (delete-region (1- pos) pos)))))
 
   ;; Chinese punc adjustment for inline mode
   (defun +sis-remove-head-space-after-cc-punc (_)
@@ -104,11 +103,11 @@
   (setq sis-inline-tighten-head-rule #'+sis-remove-head-space-after-cc-punc)
 
   (defun +sis-remove-tail-space-before-cc-punc (_)
-    (when (eq (char-before) ? )
-      (backward-delete-char 1)
-      (when (and (eq (char-before) ? )
+    (when (eq (char-before) ?\s)
+      (delete-char -1)
+      (when (and (eq (char-before) ?\s)
                  (memq (char-after) +sis-chinese-punc-chars))
-        (backward-delete-char 1))))
+        (delete-char -1))))
   (setq sis-inline-tighten-tail-rule #'+sis-remove-tail-space-before-cc-punc)
 
   ;; Native input methods need no running Liberime session to install hooks.
@@ -134,12 +133,11 @@
 (use-package liberime
   :straight (liberime :type git :host github :repo "emacs-rime/liberime"
                       :pre-build ("make"))
-  :require-incrementally (t)
+  :require-incrementally t
   :init
-  (require 'xdg)
-
   (setq liberime-shared-data-dir (if (eq system-type 'darwin)
                                      (expand-file-name "~/Library/Rime/")
+                                   (require 'xdg)
                                    (expand-file-name "rime/" (xdg-data-home)))
         liberime-user-data-dir (no-littering-expand-var-file-name "rime/")))
 
@@ -172,6 +170,5 @@
                                    rimel-predicate-current-uppercase-letter-p
                                    rimel-predicate-org-in-src-block-p
                                    rimel-predicate-org-latex-mode-p
-                                   rimel-predicate-tex-math-or-command-p)))
-
-(register-input-method "rimel" "Chinese" #'rimel-activate "中" "Rimel")
+                                   rimel-predicate-tex-math-or-command-p))
+  (register-input-method "rimel" "Chinese" #'rimel-activate "中" "Rimel"))

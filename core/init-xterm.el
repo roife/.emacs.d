@@ -1,6 +1,6 @@
 ;;; -*- lexical-binding: t -*-
 
-;; warp/truncation indicator in tty
+;; wrap/truncation indicator in tty
 (set-display-table-slot standard-display-table
                         'wrap
                         (make-glyph-code ?↩ 'shadow))
@@ -19,8 +19,10 @@
 
 
 ;; [xterm]
+(use-package xt-mouse
+  :hook (tty-setup . xterm-mouse-mode))
+
 (use-package term/xterm
-  :hook (tty-setup . xterm-mouse-mode)
   :init
   (setq xterm-set-window-title t)
 

@@ -140,7 +140,6 @@ Diagnostics for all files are published separately for project listings."
 
   ;; Automatically truncate compilation buffers so they don't accumulate too
   ;; much data and bog down the rest of Emacs.
-  (autoload 'comint-truncate-buffer "comint" nil t)
   (add-hook! compilation-filter-hook
     (defun +compilation--truncate-buffer-h (&optional _string)
       "Rate-limit `comint-truncate-buffer' in compilation buffers."
@@ -152,12 +151,7 @@ Diagnostics for all files are published separately for project listings."
           (with-silent-modifications
             (comint-truncate-buffer))))))
 
-  (add-hook! compilation-filter-hook
-    (defun +compilation--colorize-h ()
-      "Apply ANSI color codes to the compilation buffer."
-      (require 'ansi-color)
-      (let ((inhibit-read-only t))
-        (ansi-color-apply-on-region compilation-filter-start (point)))))
+  (add-hook! compilation-filter-hook #'ansi-color-compilation-filter)
 
   (add-hook 'compilation-finish-functions #'+compilation-flymake-finish-h))
 
@@ -197,7 +191,7 @@ Diagnostics for all files are published separately for project listings."
   :preface
   (defconst +eglot-auto-start-modes
     '(c-mode c++-mode rust-mode python-mode java-mode
-             c-ts-mode c++-ts-mode rust-ts-mode python-ts-mode)
+             c-ts-mode c++-ts-mode rust-ts-mode python-ts-mode java-ts-mode)
     "Major modes where Eglot should start automatically.")
   :init
   (dolist (mode +eglot-auto-start-modes)
@@ -253,7 +247,7 @@ Diagnostics for all files are published separately for project listings."
              (md5 (expand-file-name project-root)))))
       `("env" ,(concat "JAVA_HOME=" jdtls-java-home)
         "jdtls" "--jvm-arg=-Xmx16G" "-data" ,data-dir)))
-  (push '(java-mode . +jdtls-command-contact) eglot-server-programs)
+  (push '((java-mode java-ts-mode) . +jdtls-command-contact) eglot-server-programs)
 
   (add-to-list 'eglot-stay-out-of 'flymake-diagnostic-functions)
   (add-hook! eglot-managed-mode-hook
@@ -273,6 +267,7 @@ Diagnostics for all files are published separately for project listings."
 (use-package eglot-tempel
   :straight t
   :after (eglot tempel)
+  :demand t
   :config
   (eglot-tempel-mode 1))
 
@@ -294,7 +289,7 @@ Diagnostics for all files are published separately for project listings."
 
 ;; [consult-eglot] Eglot support for consult
 (use-package consult-eglot
-  :after consult eglot
+  :after (consult eglot)
   :straight t
   :bind (:map eglot-mode-map
               ([remap xref-find-apropos] . consult-eglot-symbols)))
@@ -313,7 +308,7 @@ Diagnostics for all files are published separately for project listings."
 (use-package dumb-jump
   :straight t
   :init
-  (add-hook! xref-backend-functions #'dumb-jump-xref-activate)
+  (add-hook! xref-backend-functions :depth 90 #'dumb-jump-xref-activate)
   :config
   (setq dumb-jump-prefer-searcher 'rg
         dumb-jump-selector 'completing-read
@@ -326,7 +321,7 @@ Diagnostics for all files are published separately for project listings."
   :straight t
   :bind (:map prog-mode-map
               ("C-c r c" . citre-update-this-tags-file))
-  :hook ((prog-mode . citre-auto-enable-citre-mode))
+  :hook (prog-mode . citre-auto-enable-citre-mode)
   :config
   (citre-register-backend 'dumb-jump
                           (citre-xref-backend-to-citre-backend
@@ -378,7 +373,7 @@ Diagnostics for all files are published separately for project listings."
     (dolist (backend '(hl-todo-flymake +compilation-flymake-backend))
       (add-hook 'flymake-diagnostic-functions backend nil t))
     (flymake-mode 1))
-  :hook ((prog-mode . +flymake-mode-h))
+  :hook (prog-mode . +flymake-mode-h)
   :bind (("C-c f ]" . flymake-goto-next-error)
          ("C-c f [" . flymake-goto-prev-error)
          ("C-c f b" . flymake-show-buffer-diagnostics)
@@ -416,10 +411,6 @@ Diagnostics for all files are published separately for project listings."
   :straight (:host github :repo "nverno/llvm-mode" :files ("*.el")))
 (use-package fish-mode
   :straight t)
-(use-package yaml-mode
-  :straight t)
-(use-package toml-mode
-  :straight t)
 (use-package tuareg
   :straight t
   ;; Inheriting `default' would override the background of Org source blocks.
@@ -453,6 +444,7 @@ Diagnostics for all files are published separately for project listings."
   :init
   (setq rust-playground-basedir
         (no-littering-expand-var-file-name "rust-playground/"))
+  :config
   (make-directory rust-playground-basedir t))
 
 

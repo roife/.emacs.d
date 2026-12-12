@@ -22,34 +22,35 @@
       indicate-empty-lines t)
 
 ;; Better fringe symbol
-(let ((dots [#b00110000
-             #b00110000
-             #b00000000
-             #b00110000
-             #b00110000
-             #b00000000
-             #b00110000
-             #b00110000]))
-  (define-fringe-bitmap 'right-curly-arrow dots)
-  (define-fringe-bitmap 'left-curly-arrow dots))
-(define-fringe-bitmap 'right-arrow
-  [#b00000000
-   #b00000000
-   #b00001110
-   #b00001110
-   #b00001110
-   #b00000000
-   #b00000000
-   #b00000000])
-(define-fringe-bitmap 'left-arrow
-  [#b00000000
-   #b00000000
-   #b00000000
-   #b01110000
-   #b01110000
-   #b01110000
-   #b00000000
-   #b00000000])
+(when (fboundp 'define-fringe-bitmap)
+  (let ((dots [#b00110000
+               #b00110000
+               #b00000000
+               #b00110000
+               #b00110000
+               #b00000000
+               #b00110000
+               #b00110000]))
+    (define-fringe-bitmap 'right-curly-arrow dots)
+    (define-fringe-bitmap 'left-curly-arrow dots))
+  (define-fringe-bitmap 'right-arrow
+    [#b00000000
+     #b00000000
+     #b00001110
+     #b00001110
+     #b00001110
+     #b00000000
+     #b00000000
+     #b00000000])
+  (define-fringe-bitmap 'left-arrow
+    [#b00000000
+     #b00000000
+     #b00000000
+     #b01110000
+     #b01110000
+     #b01110000
+     #b00000000
+     #b00000000]))
 
 
 ;; Allow [resize] by pixels.
@@ -84,8 +85,6 @@
                                                cursor-intangible t
                                                face minibuffer-prompt))
 (add-hook! minibuffer-setup-hook #'cursor-intangible-mode)
-;; Allow emacs to query passphrase through minibuffer
-(setq epg-pinentry-mode 'loopback)
 
 
 ;; Font: Same width and height for emoji, chinese and english characters
@@ -103,8 +102,9 @@
 
       ;; font for emoji, set as unicode to cover more chars
       (if (eq system-type 'darwin)
-          (progn (set-fontset-font t 'unicode (font-spec :family "Apple Color Emoji") nil 'append)
-                 (setq face-font-rescale-alist '(("Apple Color Emoji" . 0.79))))
+          (progn
+            (set-fontset-font t 'unicode (font-spec :family "Apple Color Emoji") nil 'append)
+            (setf (alist-get "Apple Color Emoji" face-font-rescale-alist nil nil #'equal) 0.79))
         (set-fontset-font t 'unicode (font-spec :family "Noto Color Emoji") nil 'append)))))
 
 
@@ -208,7 +208,7 @@
 ;; [scrollview] Show scroll progress in the fringe
 (use-package scrollview
   :straight (:type git :host github :repo "roife/scrollview.el" :branch "main")
-  :hook ((after-init . global-scrollview-mode))
+  :hook (after-init . global-scrollview-mode)
   :config
   (setq scrollview-refresh-delay 0.1
         scrollview-update-interval 0.01))

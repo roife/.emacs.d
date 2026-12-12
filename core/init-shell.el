@@ -4,7 +4,7 @@
 (use-package esh-mode
   :defines eshell-prompt-function
   :functions eshell/alias
-  :hook ((eshell-mode . compilation-shell-minor-mode))
+  :hook (eshell-mode . compilation-shell-minor-mode)
   :bind (("C-`" . +eshell-toggle)
          ("C-·" . +eshell-toggle)
          :map eshell-mode-map
@@ -36,66 +36,65 @@
    eshell-prefer-lisp-functions t
 
    ;; Visual commands require a proper terminal. Eshell can't handle that
-   eshell-visual-commands '("top" "htop" "less" "more" "bat" "telnet")
+   eshell-visual-commands '("top" "htop" "telnet")
    eshell-visual-subcommands '(("git" "help" "lg" "log" "diff" "show"))
 
    ;; Completion like bash
    eshell-cmpl-ignore-case t
    eshell-cmpl-cycle-completions nil)
 
+  (defun +eshell-popup-close-window-h ()
+    "Close the popup window when its Eshell buffer exits."
+    (when-let* ((win (get-buffer-window (current-buffer))))
+      (ignore-errors (delete-window win))))
+
   (defun +eshell-toggle (&optional arg)
-    "Toggle a persistent Eshell popup window for the current project or directory.
-If the popup is visible but unselected, select it.
-If the popup is focused, kill it.
-If no project is found, create a temporary Eshell instance in the current directory."
+    "Toggle a persistent Eshell (or Ghostel with prefix ARG) popup window."
     (interactive "P")
-    (require 'eshell)
     (let* ((project (project-current))
            (dir-name (directory-file-name default-directory))
-           (root-name (if project
-                          (file-name-nondirectory (directory-file-name (project-root project))) ;; Use project name
-                        (file-name-nondirectory dir-name))) ;; Use current directory name if no project
-           (popup-buffer-name (format "%s-popup: %s" (if arg "Ghostel" "Eshell") root-name))
+           (root (if project (project-root project) dir-name))
+           (root-name (file-name-nondirectory (directory-file-name root)))
+           (remote (and arg (file-remote-p root)))
+           (remote-suffix (when remote
+                            (format "@%s" (string-trim remote "/" ":"))))
+           (popup-buffer-name (format "%s-popup: %s%s"
+                                      (if arg "Ghostel" "Eshell")
+                                      root-name
+                                      (or remote-suffix "")))
            (win (get-buffer-window popup-buffer-name)))
-
-      ;; If an argument is provided, you can add some custom behavior, like opening a GPT prompt.
-      ;; If Eshell window exists, either focus or kill it.
       (if win
           (if (eq (selected-window) win)
-              (ignore-errors (delete-window win)) ;; Close window if already focused
-            (select-window win)) ;; Focus the Eshell window if it exists but not selected
-        ;; If no Eshell window, create one
-        (let ((display-buffer-default-alist
+              (ignore-errors (delete-window win))
+            (select-window win))
+        (let ((display-buffer-alist
                (cons `(,(concat "\\`" (regexp-quote popup-buffer-name) "\\'")
                        (display-buffer-reuse-window display-buffer-at-bottom)
                        (inhibit-same-window . t)
                        (window-height . 0.5))
-                     display-buffer-default-alist)))
+                     display-buffer-alist)))
           (if arg
               (with-current-buffer (ghostel-project)
-                ;; display current buffer
                 (display-buffer (current-buffer)))
-            ;; Open a eshell
+            (require 'eshell)
             (let ((eshell-buffer-name popup-buffer-name))
               (with-current-buffer (eshell)
                 (unless (string= dir-name (directory-file-name default-directory))
                   (eshell/cd dir-name)
                   (eshell-send-input))
-                ;; Add a hook to close the window when Eshell exits
                 (add-hook! eshell-exit-hook :local
-                  (ignore-errors
-                    (delete-window (get-buffer-window popup-buffer-name)))))))))))
+                  #'+eshell-popup-close-window-h))))))))
 
   (add-hook! eshell-first-time-mode-hook
     (defun +eshell/define-alias ()
       "Define alias for eshell"
       (pcase-dolist (`(,name . ,command)
-                     '((eshell-f . find-file)
-                       (eshell-fo . find-file-other-window)
-                       (eshell-d . dired)
-                       (eshell-q . eshell/exit)
-                       (eshell-vim . find-file)
-                       (eshell-vi . find-file)))
+                     '((eshell/f . find-file)
+                       (eshell/fo . find-file-other-window)
+                       (eshell/d . dired)
+                       (eshell/q . eshell/exit)
+                       (eshell/vim . find-file)
+                       (eshell/vi . find-file)))
         (defalias name command))
       (pcase-dolist (`(,name . ,definition)
                      '(("l" . "ls -lah $*")
@@ -128,10 +127,10 @@ If no project is found, create a temporary Eshell instance in the current direct
   (defun eshell/ebc (&rest args)
     "Compile a file (ARGS) in Emacs. Use `compile' to do background make."
     (if (eshell-interactive-output-p)
-        (let ((compilation-process-setup-function
-               (list 'lambda nil
-                     (list 'setq 'process-environment
-                           (list 'quote (eshell-copy-environment))))))
+        (let* ((env (eshell-copy-environment))
+               (compilation-process-setup-function
+                (lambda ()
+                  (setq process-environment env))))
           (compile (eshell-flatten-and-stringify args))
           (pop-to-buffer next-error-last-buffer))
       (throw 'eshell-replace-command
@@ -175,7 +174,7 @@ If no project is found, create a temporary Eshell instance in the current direct
 
   ;; view file
   (defun +eshell-view-file (file)
-    "View FILE.  A version of `view-file' which properly rets the eshell prompt."
+    "View FILE.  A version of `view-file' which properly resets the eshell prompt."
     (interactive "fView file: ")
     (unless (file-exists-p file) (error "%s does not exist" file))
     (let ((buffer (find-file-noselect file)))
@@ -204,7 +203,6 @@ If no project is found, create a temporary Eshell instance in the current direct
 ;; [esh-syntax-highlighting] Fish-like syntax highlighting
 (use-package eshell-syntax-highlighting
   :straight t
-  :after eshell
   :hook (eshell-mode . eshell-syntax-highlighting-mode))
 
 
@@ -226,7 +224,7 @@ If no project is found, create a temporary Eshell instance in the current direct
   (defun +eshell-setup-esh-help-eldoc ()
     "Use `esh-help' as the Eldoc backend in Eshell."
     (require 'esh-help)
-    (setq-local eldoc-documentation-function #'esh-help-eldoc-command))
+    (add-hook 'eldoc-documentation-functions #'esh-help-eldoc-command nil t))
   :hook ((eshell-mode . +eshell-setup-esh-help-eldoc)
          (eshell-mode . eldoc-mode))
   :config
@@ -257,7 +255,9 @@ If no project is found, create a temporary Eshell instance in the current direct
 (use-package eshell-did-you-mean
   :straight t
   :after esh-mode
-  :init (eshell-did-you-mean-setup)
+  :demand t
+  :config
+  (eshell-did-you-mean-setup)
   ;; HACK: `pcomplete-completions' returns a function, but
   ;;   `eshell-did-you-mean--get-all-commands' unconditionally expects it to
   ;;   return a list of strings, causing wrong-type-arg errors in many cases.
@@ -279,14 +279,24 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
     (kill-ring-save (point) (line-end-position))
     (ghostel-send-key "k" "ctrl"))
 
+  (defun +ghostel-history-prev ()
+    "Send `C-p' to Ghostel for previous shell history entry."
+    (interactive)
+    (ghostel-send-key "p" "ctrl"))
+
+  (defun +ghostel-history-next ()
+    "Send `C-n' to Ghostel for next shell history entry."
+    (interactive)
+    (ghostel-send-key "n" "ctrl"))
+
   :bind (("C-x m" . ghostel)
          :map ghostel-semi-char-mode-map
          ("C-g"  . keyboard-quit)
          ("C-k"  . +ghostel-send-C-k-and-kill)
          ;; I'm used to go up/down the shell history with M-n/p from eshell
          ;; Simulate this behavior in ghostel by sending C-p and C-n
-         ("M-p" . (lambda () (interactive) (ghostel-send-key "p" "ctrl")))
-         ("M-n" . (lambda () (interactive) (ghostel-send-key "n" "ctrl")))
+         ("M-p" . +ghostel-history-prev)
+         ("M-n" . +ghostel-history-next)
          :map project-prefix-map
          ("m" . ghostel-project)
          ("M" . ghostel-project-list-buffers))
@@ -296,11 +306,13 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
         ghostel-module-auto-install 'download
         ghostel-enable-osc52 t
         ghostel-max-scrollback (* 50 1024 1024))
-  (make-directory ghostel-module-directory t)
-
+  (with-eval-after-load 'project
+    (add-to-list 'project-switch-commands '(ghostel-project "Ghostel") t)
+    (add-to-list 'project-switch-commands '(ghostel-project-list-buffers "Ghostel buffers") t))
   :config
+  (make-directory ghostel-module-directory t)
   (defadvice! +ghostel-project-popup-buffer-name (_orig root)
-    :around 'ghostel--project-buffer-name
+    :around #'ghostel--project-buffer-name
     "Name `ghostel-project' buffers as Popper popup buffers for ROOT."
     (let* ((project-name (file-name-nondirectory
                           (directory-file-name root)))
@@ -309,8 +321,6 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
                             (format "@%s" (string-trim remote "/" ":")))))
       (format "Ghostel-popup: %s%s" project-name (or remote-suffix ""))))
 
-  (add-to-list 'project-switch-commands '(ghostel-project "Ghostel") t)
-  (add-to-list 'project-switch-commands '(ghostel-project-list-buffers "Ghostel buffers") t)
   (add-to-list 'ghostel-eval-cmds '("magit-status-setup-buffer" magit-status-setup-buffer)))
 
 

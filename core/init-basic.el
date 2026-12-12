@@ -8,7 +8,8 @@
   ;; them under `var/' as well.
   (no-littering-theme-backups))
 
-(setq-default
+;; Global settings
+(setq
  ;; no client startup messages
  server-client-instructions nil
 
@@ -25,22 +26,15 @@
  auto-save-default t
  auto-save-include-big-deletions t ; Don't auto-disable auto-save after deleting big chunks.
 
- ;; Disable [bidirectional text] scanning for a modest performance
- ;; Will improve long line display performance
+ ;; Disable [bidirectional text] bracket pairing for better long-line performance
  bidi-inhibit-bpa t
- bidi-paragraph-direction 'left-to-right
- bidi-display-reordering nil
 
  ;; smaller threshold to improve long line performance
  long-line-threshold 1000
  large-hscroll-threshold 1000
  syntax-wholeline-max 1000
 
- ;; [Wrapping] words at whitespace, but do not wrap by default
- ;; Wrap words at whitespace, rather than in the middle of a word.
- word-wrap t
- ;; don't do any wrapping by default since it's expensive
- truncate-lines t
+ ;; [Wrapping]
  truncate-partial-width-windows nil
  ;; better wrapping for cjk
  word-wrap-by-category t
@@ -56,21 +50,15 @@
  ;; disable [bell] completely
  ring-bell-function 'ignore
 
- ;; Disable copy region blink
+ ;; Disable copy/delete-pair blink
  copy-region-blink-delay 0
  delete-pair-blink-delay 0
-
- ;; set [fill column] indicator to 80
- fill-column 80
 
  ;; [tab]
  ;; Make `tabify' only affect indentation
  tabify-regexp "^\t* [ \t]+"
- ;; Indent with 4 space by default
- indent-tabs-mode nil
  ;; Always indent with TAB.
  tab-always-indent t
- tab-width 4
 
  ;; Sentence end
  sentence-end "\\([。！？]\\|……\\|[.?!][]\"')}]*\\($\\|[ \t]\\)\\)[ \t\n]*"
@@ -108,7 +96,22 @@
 
  ;; List only applicable commands
  read-extended-command-predicate #'command-completion-default-include-p
- )
+
+ ;; Allow Emacs to query GPG passphrase through minibuffer
+ epg-pinentry-mode 'loopback)
+
+;; Buffer-local defaults
+(setq-default
+ bidi-paragraph-direction 'left-to-right
+ ;; Wrap words at whitespace, rather than in the middle of a word.
+ word-wrap t
+ ;; Don't do any wrapping by default since it's expensive.
+ truncate-lines t
+ ;; Set [fill column] indicator to 80
+ fill-column 80
+ ;; Indent with 4 spaces by default
+ indent-tabs-mode nil
+ tab-width 4)
 
 ;; Enable [disabled cmds]
 ;; Enable the disabled narrow commands
@@ -187,7 +190,7 @@
         recentf-exclude (list "\\.?cache" ".cask" "url" "COMMIT_EDITMSG\\'" "bookmarks"
                               "\\.?ido\\.last$" "\\.revive$" "/G?TAGS$" "/.elfeed/"
                               "^/tmp/" "^/var/folders/.+$" "^/ssh:"
-                              (lambda (file) (file-in-directory-p file package-user-dir))
+                              (recentf-expand-file-name (expand-file-name "straight/" straight-base-dir))
                               (recentf-expand-file-name no-littering-var-directory)
                               (recentf-expand-file-name no-littering-etc-directory)
                               (expand-file-name recentf-save-file))
@@ -243,30 +246,21 @@
 
 ;; [so-long] Workaround for long one-line file
 (use-package so-long
-  :hook ((after-init . global-so-long-mode))
+  :hook (after-init . global-so-long-mode)
   :config
   (dolist (mode '(conf-mode text-mode))
     (add-to-list 'so-long-target-modes mode))
 
-  (dolist (mode '(font-lock-mode
-                  eldoc-mode
-                  flymake-mode
+  (dolist (mode '(eldoc-mode
                   ws-butler-mode
                   auto-composition-mode
-                  diff-hl-mode
                   display-fill-column-indicator-mode
                   goggles-mode
-                  highlight-changes-mode
                   highlight-parentheses-mode
-                  hl-line-mode
                   indent-bars-mode
-                  flyspell-mode
                   ligature-mode
-                  prettify-symbols-mode
-                  rainbow-delimiters-mode
                   scrollview-mode
-                  symbol-overlay-mode
-                  whitespace-mode))
+                  symbol-overlay-mode))
     (add-to-list 'so-long-minor-modes mode))
 
   (dolist (override '((bidi-display-reordering . nil)
@@ -275,21 +269,21 @@
     (add-to-list 'so-long-variable-overrides override)))
 
 
-;; [glyphless-display] Don't render glyphs, in case of undisplayable characters.
+;; [glyphless-display] Highlight undisplayable/glyphless characters with boxes or acronyms.
 (use-package glyphless-mode
-  :hook (after-init . glyphless-display-mode))
+  :hook ((prog-mode text-mode conf-mode) . glyphless-display-mode))
 
 ;; [Scrolling]
 (setq
  ;; Performant and rapid scrolling
  fast-but-imprecise-scrolling t
 
- ;; Keep 5 lines when scrolling
+ ;; Keep 6 lines of context when scrolling
  scroll-step 6
  scroll-margin 6
  scroll-up-aggressively 0.25
  scroll-down-aggressively 0.25
- ;; Reduce cursor lag by a tiny bit by not auto-adjusting `window-vscroll' for tall lines.
+ ;; Auto-adjust `window-vscroll' for tall lines.
  auto-window-vscroll t
 
  ;; [hscroll]
@@ -329,8 +323,8 @@
   :init
   (setq tramp-rpc-deploy-local-cache-directory
         (no-littering-expand-var-file-name "tramp-rpc/"))
-  (make-directory tramp-rpc-deploy-local-cache-directory t)
   :config
+  (make-directory tramp-rpc-deploy-local-cache-directory t)
   ;; Pair Git clients with server binaries built from the same sources.
   (setq tramp-rpc-deploy-auto-deploy t
         tramp-rpc-deploy-git-build-policy 'build))
@@ -368,7 +362,8 @@
                                          "JAVA_HOME" "JAVA21_HOME" "JDTLS_JAVA_HOME"))
   ;; External programs can be needed by mode hooks during startup, so import
   ;; the login-shell environment before the rest of the configuration loads.
-  (exec-path-from-shell-initialize))
+  (when (or (memq window-system '(mac ns x pgtk)) (daemonp))
+    (exec-path-from-shell-initialize)))
 
 
 ;; [backup walker] A utility to view Emacs backup files.
@@ -381,7 +376,6 @@
 
 ;; [project] Project manager
 (use-package project
-  :straight (:type built-in)
   :bind (:map project-prefix-map
               ("m" . magit-status))
   :config

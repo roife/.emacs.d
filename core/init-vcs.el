@@ -2,10 +2,11 @@
 
 ;; [vc-mode] Version control interface
 (use-package vc
-  :config
+  :init
   (setq vc-handled-backends '(Git)
-        vc-consult-headers nil
-        vc-allow-async-revert t
+        vc-consult-headers nil)
+  :config
+  (setq vc-allow-async-revert t
         vc-allow-rewriting-published-history t
         vc-dir-auto-hide-up-to-date 'revert))
 
@@ -35,6 +36,8 @@
   (setq
    ;; A slightly faster algorithm for diffing
    vc-git-diff-switches '("--histogram")
+   ;; Update diff-hl asynchronously to avoid blocking Emacs
+   diff-hl-update-async t
    ;; Use margins in terminal frames where fringes don't exist.
    diff-hl-fallback-to-margin t)
 
@@ -59,12 +62,13 @@
 
   ;; Update after focus change for different mode.
   (defun +diff-hl-update-after-focus-change ()
-    (cond ((bound-and-true-p diff-hl-mode)
-           (diff-hl-update))
-          ((bound-and-true-p diff-hl-dir-mode)
-           (diff-hl-dir-update))
-          ((bound-and-true-p diff-hl-dired-mode)
-           (diff-hl-dired-update))))
+    (when (frame-focus-state)
+      (cond ((bound-and-true-p diff-hl-mode)
+             (diff-hl-update))
+            ((bound-and-true-p diff-hl-dir-mode)
+             (diff-hl-dir-update))
+            ((bound-and-true-p diff-hl-dired-mode)
+             (diff-hl-dired-update)))))
   (add-function :after after-focus-change-function
                 #'+diff-hl-update-after-focus-change))
 
@@ -78,7 +82,10 @@
           git-commit magit-transient magit-margin magit-autorevert magit-core
           magit-diff magit-log magit-wip magit-apply magit-repos t)
   :bind (("C-x g" . magit))
-  :hook ((magit-process-mode . goto-address-mode))
+  :hook (magit-process-mode . goto-address-mode)
+  :init
+  ;; `+auto-revert-mode' already handles lazy auto-reverting.
+  (setq magit-auto-revert-mode nil)
   :config
   (setq
    ;; dont paint whitespace
@@ -109,8 +116,7 @@
   (defun +toggle-magit-difftastic ()
     "Toggle `magit-difftastic-mode' in Magit buffers."
     (interactive)
-    (magit-difftastic-mode
-     (if magit-difftastic-mode -1 1)))
+    (magit-difftastic-mode 'toggle))
   (transient-append-suffix 'magit-diff '(-1 -1)
     [("D" "Difftastic Diff" +toggle-magit-difftastic)]))
 
@@ -157,10 +163,10 @@
   :init
   (setq forge-post-fallback-directory
         (no-littering-expand-var-file-name "forge/drafts/"))
-  (make-directory forge-post-fallback-directory t)
   :custom-face
   (forge-topic-label ((t (:inherit variable-pitch :height 0.9 :width condensed :weight regular :underline unspecified))))
   :config
+  (make-directory forge-post-fallback-directory t)
   (setq forge-topic-list-columns
         '(("#" 5 forge-topic-list-sort-by-number (:right-align t) number nil)
           ("Title" 60 t nil title  nil)
@@ -173,8 +179,10 @@
   :straight t
   :require-incrementally t
   :after magit
+  :demand t
   :init
   (setq magit-todos-update nil)
+  :config
   (magit-todos-mode 1))
 
 
@@ -240,4 +248,6 @@
 (use-package abridge-diff
   :straight t
   :after magit
-  :hook (magit-diff-visit-file . abridge-diff-mode))
+  :demand t
+  :config
+  (abridge-diff-mode 1))

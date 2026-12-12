@@ -21,10 +21,11 @@
   "Return TRACK's embedded artwork as a large cover file."
   (let ((cover (expand-file-name "cover_large.png"
                                  (file-name-directory track))))
-    (unless (file-readable-p cover)
+    (when-let* (((not (file-readable-p cover)))
+                (ffmpeg (executable-find "ffmpeg")))
       (unless (zerop
                (call-process
-                (executable-find "ffmpeg") nil nil nil "-nostdin" "-v" "error" "-y"
+                ffmpeg nil nil nil "-nostdin" "-v" "error" "-y"
                 "-i" track "-map" "0:v:0" "-frames:v" "1" "-update" "1" cover))
         (when (file-exists-p cover) (delete-file cover))))
     (and (file-readable-p cover) cover)))
@@ -77,8 +78,6 @@
         cache-file)))
 
 (autoload 'emms-playlist-mode-go "emms-playlist-mode" nil t)
-(autoload 'emms-tag-editor-edit "emms-tag-editor" nil t)
-(autoload 'emms-lyrics-visit-lyric "emms-lyrics" nil t)
 (autoload 'emms-info-exiftool "emms-info-exiftool")
 (autoload 'emms-last-played-update-current "emms-last-played")
 
@@ -109,13 +108,10 @@
          ("<XF86AudioPrev>" . emms-previous)
          ("<XF86AudioNext>" . emms-next))
   :init
-  (setq emms-directory (no-littering-expand-var-file-name "emms/")
-        emms-cache-file (no-littering-expand-var-file-name "emms/cache")
-        emms-history-file (no-littering-expand-var-file-name "emms/history")
-        emms-source-file-default-directory "~/Music/"
+  (setq emms-source-file-default-directory "~/Music/"
         emms-player-list '(emms-player-ffplay))
-  (make-directory emms-directory t)
   :config
+  (make-directory emms-directory t)
   (require 'emms-player-simple)
   (require 'emms-cache)
   (require 'emms-history)
@@ -169,35 +165,25 @@
   (emms-ui-now-playing-cover-max-size 640)
   (emms-ui-now-playing-default-view 'cover)
   :config
-  (define-key emms-ui-albums-mode-map [remap meow-left]
-              #'emms-ui-albums-previous)
-  (define-key emms-ui-albums-mode-map [remap meow-next]
-              #'emms-ui-albums-down)
-  (define-key emms-ui-albums-mode-map [remap meow-prev]
-              #'emms-ui-albums-up)
-  (define-key emms-ui-albums-mode-map [remap meow-right]
-              #'emms-ui-albums-next)
+  (keymap-set emms-ui-albums-mode-map "<remap> <meow-left>" #'emms-ui-albums-previous)
+  (keymap-set emms-ui-albums-mode-map "<remap> <meow-next>" #'emms-ui-albums-down)
+  (keymap-set emms-ui-albums-mode-map "<remap> <meow-prev>" #'emms-ui-albums-up)
+  (keymap-set emms-ui-albums-mode-map "<remap> <meow-right>" #'emms-ui-albums-next)
 
   (dolist (map (list emms-ui-albums-mode-map
                      emms-ui-list-mode-map
                      emms-ui-now-playing-mode-map))
-    (define-key map (kbd "A") #'emms-ui-albums)
-    (define-key map (kbd "L") #'emms-ui-list)
-    (define-key map (kbd "N") #'emms-ui-now-playing))
+    (keymap-set map "A" #'emms-ui-albums)
+    (keymap-set map "L" #'emms-ui-list)
+    (keymap-set map "N" #'emms-ui-now-playing))
 
-  (define-key emms-ui-now-playing-mode-map [remap meow-left]
-              #'emms-seek-backward)
-  (define-key emms-ui-now-playing-mode-map [remap meow-next] #'emms-next)
-  (define-key emms-ui-now-playing-mode-map [remap meow-prev] #'emms-previous)
-  (define-key emms-ui-now-playing-mode-map [remap meow-right]
-              #'emms-seek-forward)
-  (define-key emms-ui-now-playing-mode-map [remap meow-keypad]
-              #'emms-pause)
-  (define-key emms-ui-now-playing-mode-map (kbd "r")
-              #'emms-ui-now-playing-toggle-random)
-  (define-key emms-ui-now-playing-mode-map (kbd "R")
-              #'emms-ui-now-playing-toggle-repeat)
+  (keymap-set emms-ui-now-playing-mode-map "<remap> <meow-left>" #'emms-seek-backward)
+  (keymap-set emms-ui-now-playing-mode-map "<remap> <meow-next>" #'emms-next)
+  (keymap-set emms-ui-now-playing-mode-map "<remap> <meow-prev>" #'emms-previous)
+  (keymap-set emms-ui-now-playing-mode-map "<remap> <meow-right>" #'emms-seek-forward)
+  (keymap-set emms-ui-now-playing-mode-map "<remap> <meow-keypad>" #'emms-pause)
+  (keymap-set emms-ui-now-playing-mode-map "r" #'emms-ui-now-playing-toggle-random)
+  (keymap-set emms-ui-now-playing-mode-map "R" #'emms-ui-now-playing-toggle-repeat)
 
   (dolist (key '("C" "M" "T" "P"))
-    (define-key emms-ui-now-playing-mode-map (kbd key)
-                #'+emms-ui-now-playing-view)))
+    (keymap-set emms-ui-now-playing-mode-map key #'+emms-ui-now-playing-view)))

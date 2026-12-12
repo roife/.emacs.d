@@ -50,6 +50,11 @@
       (with-current-buffer buffer
         (+auto-revert-buffer-h))))
 
+  (defun +auto-revert-focus-change-h ()
+    "Auto revert visible stale buffers when a frame gains focus."
+    (when (frame-focus-state)
+      (+auto-revert-visible-buffers-h)))
+
   (define-minor-mode +auto-revert-mode
     "A lazy alternative to `global-auto-revert-mode'."
     :global t
@@ -58,9 +63,12 @@
     (let ((fn (if +auto-revert-mode #'add-hook #'remove-hook)))
       (funcall fn 'window-buffer-change-functions #'+auto-revert-window-buffer-h)
       (funcall fn 'window-selection-change-functions #'+auto-revert-selected-window-h)
-      (funcall fn 'focus-in-hook #'+auto-revert-visible-buffers-h)
       (funcall fn 'after-save-hook #'+auto-revert-visible-buffers-h)
-      (funcall fn 'server-switch-hook #'+auto-revert-buffer-h))))
+      (funcall fn 'server-switch-hook #'+auto-revert-buffer-h)
+      (funcall fn 'magit-post-refresh-hook #'+auto-revert-visible-buffers-h))
+    (if +auto-revert-mode
+        (add-function :after after-focus-change-function #'+auto-revert-focus-change-h)
+      (remove-function after-focus-change-function #'+auto-revert-focus-change-h))))
 
 
 ;; [ws-butler] Remove trailing whitespace with lines touched
@@ -77,7 +85,6 @@
 ;; [apheleia] Format buffers asynchronously without moving point
 (use-package apheleia
   :straight t
-  :commands (apheleia-format-buffer)
   :bind (("C-c r f" . apheleia-format-buffer))
   :hook (after-init . apheleia-global-mode)
   :config
@@ -86,29 +93,29 @@
 
 ;; [ispell] Spell-checker backend
 (use-package ispell
-  :hook ((org-mode . +ispell-org-skip-regions-h)
-         ((markdown-mode markdown-ts-mode) . +ispell-markdown-skip-regions-h))
-  :config
+  :preface
   (defun +ispell-org-skip-regions-h ()
     "Exclude Org blocks and inline markup from spell checking."
-    (make-local-variable 'ispell-skip-region-alist)
-    (dolist (pair '((org-property-drawer-re)
-                    ("~" "~") ("=" "=")
-                    ("^#\\+BEGIN_SRC" "^#\\+END_SRC")
-                    ("\\\\(" "\\\\)") ("\\[" "\\]")
-                    ("^\\\\begin{[^}]+}" "^\\\\end{[^}]+}")))
-      (add-to-list 'ispell-skip-region-alist pair)))
+    (setq-local ispell-skip-region-alist
+                (append '((org-property-drawer-re)
+                          ("~" "~") ("=" "=")
+                          ("^#\\+BEGIN_SRC" "^#\\+END_SRC")
+                          ("\\\\(" "\\\\)") ("\\[" "\\]")
+                          ("^\\\\begin{[^}]+}" "^\\\\end{[^}]+}"))
+                        ispell-skip-region-alist)))
 
   (defun +ispell-markdown-skip-regions-h ()
     "Exclude Markdown code and inline markup from spell checking."
-    (make-local-variable 'ispell-skip-region-alist)
-    (dolist (pair '(("`" "`")
-                    ("^```" "^```")
-                    ("{{" "}}")
-                    ("\\\\(" "\\\\)") ("\\[" "\\]")
-                    ("^\\\\begin{[^}]+}" "^\\\\end{[^}]+}")))
-      (add-to-list 'ispell-skip-region-alist pair)))
-
+    (setq-local ispell-skip-region-alist
+                (append '(("`" "`")
+                          ("^```" "^```")
+                          ("{{" "}}")
+                          ("\\\\(" "\\\\)") ("\\[" "\\]")
+                          ("^\\\\begin{[^}]+}" "^\\\\end{[^}]+}"))
+                        ispell-skip-region-alist)))
+  :hook ((org-mode . +ispell-org-skip-regions-h)
+         ((markdown-mode markdown-ts-mode) . +ispell-markdown-skip-regions-h))
+  :config
   (setq ispell-program-name "aspell"
         ispell-extra-args nil
         ispell-dictionary "en_US"
@@ -163,14 +170,29 @@
         ediff-diff-options "-w"))
 
 
+;; [codediff] Editable comparisons and merge views for Ediff
+(use-package codediff
+  :straight `(codediff :type git :host github :repo "roife/codediff"
+                       :files ("codediff*.el"
+                               ,(concat "native/target/release/"
+                                        (unless (eq system-type 'windows-nt) "lib")
+                                        "codediff_native" module-file-suffix))
+                       :pre-build ("cargo" "build" "--manifest-path" "native/Cargo.toml"
+                                   "--release" "--locked"))
+  :demand t
+  :config
+  (with-eval-after-load 'ediff
+    (codediff-ediff-mode 1)))
+
+
 ;; [elec-pair] Automatic parenthesis pairing
 (use-package elec-pair
   :preface
   (defun +electric-pair-shell-setup ()
     "Pair delimiters within shell input fields, ignoring process output."
     (setq-local electric-pair-field-search-size 4096)
-    (electric-pair-mode 1))
-  :hook (((prog-mode conf-mode yaml-mode org-mode markdown-ts-mode minibuffer-mode) . electric-pair-mode)
+    (electric-pair-local-mode 1))
+  :hook (((prog-mode conf-mode yaml-ts-mode org-mode markdown-ts-mode minibuffer-mode) . electric-pair-local-mode)
          ((comint-mode eshell-mode) . +electric-pair-shell-setup)))
 
 
@@ -204,7 +226,7 @@
 
 ;; [subword] Handling capitalized subwords
 (use-package subword
-  :hook (((prog-mode minibuffer-setup) . subword-mode)))
+  :hook ((prog-mode minibuffer-setup) . subword-mode))
 
 
 ;; [easy-kill] Kill & Mark things easily, extends functionality of M-w
@@ -218,7 +240,7 @@
 (use-package sudo-edit
   :straight t
   :config
-  (sudo-edit-indicator-mode t))
+  (sudo-edit-indicator-mode 1))
 
 
 ;; [puni]
@@ -239,7 +261,7 @@
             (call-interactively original-func)))
       (puni-backward-delete-char))))
 
-;; [dtdr-indent] Detect indentation size
+;; [dtrt-indent] Detect indentation size
 (use-package dtrt-indent
   :straight t
   :hook (prog-mode . dtrt-indent-mode))
@@ -262,24 +284,20 @@
                             other-window switch-to-buffer
                             aw-select
                             windmove-do-window-select
-                            pager-page-up
                             tab-bar-select-tab
                             pop-to-mark-command
                             pop-global-mark
                             xref-go-back
                             xref-find-definitions
                             xref-find-references))
-  (dolist (mode '(himalaya-read-message-mode
-                  himalaya-read-message-raw-mode))
-    (add-to-list 'dogears-ignore-modes mode))
 
   (defadvice! +dogears--keep-record-style-only-a (fn &rest args)
     :around #'dogears--place
     (mapcar (lambda (item)
               (cond ((stringp item) (substring-no-properties item))
-                    ((stringp (cdr item))
+                    ((and (consp item) (stringp (cdr item)))
                      (cons (car item) (substring-no-properties (cdr item))))
-                    (item)))
+                    (t item)))
             (apply fn args)))
 
   (defadvice! +dogears--format-record-a (record)

@@ -15,19 +15,19 @@
 (use-package gptel-agent
   :straight t
   :after gptel
+  :demand t
   :config (gptel-agent-update))
 
 
 (use-package gptel-magit
   :straight (gptel-magit :type git :host github :repo "roife/gptel-magit")
   :require-incrementally (magit t)
-  :hook ((magit-mode . gptel-magit-install))
-  :config
-  (setq gptel-magit-body-length 72
-        gptel-magit-commit-prompt (cdr (assoc "Conventional Commits" gptel-magit-commit-styles-alist)))
-
+  :after magit
+  :demand t
+  :preface
   (defun +gptel-magit-fish (fifo insertp)
     "Generate a message, optionally insert it, and report through FIFO."
+    (require 'gptel-magit)
     (let ((commit-buffer (magit-commit-message-buffer))
           record fsm)
       (cond
@@ -41,24 +41,27 @@
                (setq record (concat "0" message)))
              nil commit-buffer "Generating commit message..."))
       (let ((info (gptel-fsm-info fsm)))
-        (plist-put
-         info :post
-         (append
-          (plist-get info :post)
-          (list
-           (lambda (request-info)
-             (with-temp-buffer
-               (insert
-                (or record
-                    (if (eq (gptel-fsm-state fsm) 'DONE)
-                        "0"
-                      (concat "1" (format "%s"
-                                          (or (plist-get request-info :status)
-                                              (plist-get request-info :error)
-                                              "generation failed"))))))
-               (write-region (point-min) (point-max)
-                             fifo nil 'silent)))))))
-      fsm)))
+        (setf (plist-get info :post)
+              (append
+               (plist-get info :post)
+               (list
+                (lambda (request-info)
+                  (with-temp-buffer
+                    (insert
+                     (or record
+                         (if (eq (gptel-fsm-state fsm) 'DONE)
+                             "0"
+                           (concat "1" (format "%s"
+                                               (or (plist-get request-info :status)
+                                                   (plist-get request-info :error)
+                                                   "generation failed"))))))
+                    (write-region (point-min) (point-max)
+                                  fifo nil 'silent)))))))
+      fsm))
+  :config
+  (setq gptel-magit-body-length 72
+        gptel-magit-commit-prompt (cdr (assoc "Conventional Commits" gptel-magit-commit-styles-alist)))
+  (gptel-magit-install))
 
 (use-package gptel-quick
   :straight (gptel-quick :type git :host github :repo "roife/gptel-quick")
@@ -123,13 +126,13 @@ Use this format:
      *Example sentence.*"
                                nil 'word)
 
+  :init
   (with-eval-after-load 'embark
     (keymap-set embark-general-map "?" #'gptel-quick)
     (keymap-set embark-region-map "E" #'+gptel-quick-explain)
     (keymap-set embark-region-map "T" #'+gptel-quick-translate-to-chinese)
     (keymap-set embark-region-map "S" #'+gptel-quick-summarize)
     (keymap-set embark-region-map "D" #'+gptel-quick-dict))
-
   :config
   (setq gptel-quick-word-count 50
         gptel-quick-timeout nil))
@@ -164,7 +167,7 @@ Use this format:
             (format "%s-%s" slug (substring (secure-hash 'sha1 cwd) 0 10))))
       (expand-file-name
        (file-name-concat project-key ".agent-shell" subdir)
-       (locate-user-emacs-file "var/agent-shell/"))))
+       (no-littering-expand-var-file-name "agent-shell/"))))
 
   (cl-defun +agent-shell-resume-codex-fork
       (original &rest args &key state client request buffer on-success on-failure
@@ -225,8 +228,8 @@ This restores the event subscription without replaying history."
                                     (agent-shell-set-config-option-value
                                      :shell-buffer ,shell-buffer :id ,id :value ,value))
                                   :button (:toggle . ,(equal value current))))))
-      (define-key map [header-line down-mouse-1] #'ignore)
-      (define-key map [header-line mouse-1] menu)
+      (keymap-set map "<header-line> <down-mouse-1>" #'ignore)
+      (keymap-set map "<header-line> <mouse-1>" menu)
       (propertize (if (equal id "fast-mode") (concat "Fast " label) label)
                   'face (pcase current
                           ("on" 'success)
@@ -302,8 +305,7 @@ This restores the event subscription without replaying history."
   :require-incrementally t
   :init
   (setq agent-shell-tramp-transcript-directory
-        (expand-file-name
-         (locate-user-emacs-file "var/agent-shell/remote-transcripts/")))
+        (no-littering-expand-var-file-name "agent-shell/remote-transcripts/"))
   :config
   (agent-shell-tramp-mode 1))
 
@@ -331,7 +333,10 @@ This restores the event subscription without replaying history."
   :init
   (setq agent-recall-search-paths
         (mapcar #'expand-file-name
-                '("~/.emacs.d" "~/code" "~/.config" "~/.emacs.d/var/agent-shell"))
+                (list user-emacs-directory
+                      "~/code"
+                      "~/.config"
+                      (no-littering-expand-var-file-name "agent-shell/")))
         agent-recall-max-depth 3
         agent-recall-search-function 'consult-ripgrep
         agent-recall-browse-sort 'modified-desc

@@ -23,7 +23,7 @@
 
 ;; [whitespace] Show visualize TAB, (HARD) SPC, newline
 (use-package whitespace
-  :hook ((prog-mode conf-mode yaml-mode) . whitespace-mode)
+  :hook ((prog-mode conf-mode yaml-ts-mode) . whitespace-mode)
   :config
   ;; only show bad whitespace
   (setq whitespace-style
@@ -38,7 +38,7 @@
 ;; [rainbow-delimiters] Highlight brackets according to their depth
 (use-package rainbow-delimiters
   :straight t
-  :hook ((prog-mode conf-mode yaml-mode) . rainbow-delimiters-mode)
+  :hook ((prog-mode conf-mode yaml-ts-mode) . rainbow-delimiters-mode)
   :config
   (setq rainbow-delimiters-max-face-count 5))
 
@@ -67,7 +67,7 @@
   :straight t
   :custom-face
   (hl-todo ((t (:inherit default :height 0.9 :width condensed :weight bold :inverse-video t))))
-  :hook (((prog-mode conf-mode yaml-mode) . hl-todo-mode))
+  :hook ((prog-mode conf-mode yaml-ts-mode) . hl-todo-mode)
   :config
   (setq hl-todo-require-punctuation t
         hl-todo-highlight-punctuation ":")
@@ -79,10 +79,10 @@
         (push `(,keyword . ,color) hl-todo-keyword-faces))))
 
   ;; HACK: `hl-todo' won't update face when changing theme, so we must add a hook for it
-  (add-hook! enable-theme-functions :unless-daemonp-call-immediately
+  (add-hook! enable-theme-functions :call-immediately
     (defun +hl-update-keyword-faces (&rest _)
-      (+hl-todo-add-keywords '("BUG" "DEFECT" "ISSUE") (face-foreground 'error))
-      (+hl-todo-add-keywords '("WORKAROUND" "HACK" "TRICK") (face-foreground 'warning)))))
+      (+hl-todo-add-keywords '("BUG" "DEFECT" "ISSUE") (face-foreground 'error nil t))
+      (+hl-todo-add-keywords '("WORKAROUND" "HACK" "TRICK") (face-foreground 'warning nil t)))))
 
 
 ;; [goggles] Highlight modified region
@@ -102,9 +102,6 @@
          ((bookmark-after-jump magit-diff-visit-file next-error) . +recenter-and-pulse-line))
   :bind (("M-SPC" . +pulse-line))
   :init
-  (setq pulse-delay 0.2
-        pulse-iterations 1)
-
   (defun +pulse-line ()
     "Pulse the current line."
     (interactive)
@@ -115,7 +112,6 @@
              other-window switch-to-buffer
              aw-select
              windmove-do-window-select
-             pager-page-up
              tab-bar-select-tab)
     (+pulse-line))
 
@@ -130,6 +126,9 @@
     "Recenter and pulse the current line."
     (recenter)
     (+pulse-momentary-line))
+  :config
+  (setq pulse-delay 0.2
+        pulse-iterations 1)
 
   ;; Pulse only in current window
   (defadvice! +pulse-window-local-a (fn &rest args)
@@ -148,7 +147,7 @@
          ("C-c s p" . symbol-overlay-switch-backward)
          ("C-c s c" . symbol-overlay-remove-all)
          :map symbol-overlay-map
-         ;; conflits with `meow'
+         ;; conflicts with `meow'
          ("h" . nil)
          ("q" . nil)
          ("i" . nil)
@@ -156,7 +155,7 @@
          ("?" . symbol-overlay-map-help)
          ("c" . symbol-overlay-put)
          ("C" . symbol-overlay-remove-all))
-  :hook (((prog-mode yaml-mode) . symbol-overlay-mode))
+  :hook ((prog-mode yaml-ts-mode) . symbol-overlay-mode)
   :config
   (setq symbol-overlay-temp-highlight-on-region t))
 

@@ -49,7 +49,7 @@
          (prog-mode . goto-address-prog-mode)))
 
 
-;; [avy] Jump with several key strock
+;; [avy] Jump with several key strokes
 (use-package avy
   :straight t
   :bind (("C-, ." . avy-goto-char)
@@ -81,7 +81,7 @@
   (defun +hideshow-setup ()
     "Set up hideshow block definitions for modes that need overrides."
     (pcase major-mode
-      ('ruby-mode
+      ((or 'ruby-mode 'ruby-ts-mode)
        (setq-local hs-block-start-regexp "class\\|d\\(?:ef\\|o\\)\\|module\\|[[{]"
                    hs-block-end-regexp "end\\|[]}]"
                    hs-c-start-regexp "#\\|=begin"
@@ -103,11 +103,12 @@
                                (search-backward "\\begin{document}"
                                                 (line-beginning-position) t))
                        (LaTeX-find-matching-end)))))))
-  :hook (((prog-mode conf-mode yaml-mode) . hs-minor-mode)
-         ((ruby-mode nxml-mode latex-mode LaTeX-mode) . +hideshow-setup)
-         ((yaml-mode) . hs-indentation-mode))
-  :bind (("C-c TAB" . hs-cycle)
-         ("C-c `" . hs-toggle-all))
+  :hook (((prog-mode conf-mode yaml-ts-mode) . hs-minor-mode)
+         ((ruby-mode ruby-ts-mode nxml-mode latex-mode LaTeX-mode) . +hideshow-setup)
+         (yaml-ts-mode . hs-indentation-mode))
+  :bind (:map hs-minor-mode-map
+              ("C-c TAB" . hs-cycle)
+              ("C-c `" . hs-toggle-all))
   :config
   (setq hs-indicator-type nil
         hs-display-lines-hidden t))
@@ -121,7 +122,7 @@
         vundo-roll-back-on-quit t))
 
 
-;; [undohist] Persist undo history
+;; [undo-fu-session] Persist undo history
 (use-package undo-fu-session
   :straight t
   :hook (after-init . undo-fu-session-global-mode)
@@ -136,7 +137,7 @@
 ;; [undo-hl] Highlight undo changes
 (use-package undo-hl
   :straight (:host github :repo "casouri/undo-hl")
-  :hook (((prog-mode text-mode conf-mode) . undo-hl-mode)))
+  :hook ((prog-mode text-mode conf-mode) . undo-hl-mode))
 
 
 ;; [re-builder]
@@ -160,17 +161,17 @@
 
 ;; [emacs-reader] read docs in emacs
 (use-package reader
-  :straight  `(reader :type git :host codeberg :repo "MonadicSheep/emacs-reader"
-                      :files (:defaults ,(concat "render-core" module-file-suffix))
-                      :pre-build ("make" "all" "CC=cc" "USE_PKGCONFIG=yes")))
+  :straight `(reader :type git :host codeberg :repo "MonadicSheep/emacs-reader"
+                     :files (:defaults ,(concat "render-core" module-file-suffix))
+                     :pre-build ("make" "all" "CC=cc" "USE_PKGCONFIG=yes")))
 
 ;; [browse-url] Pass a URL to browser
 (use-package browse-url
   :bind (("C-, o" . browse-url-at-point)
          ("C-, e" . browse-url-emacs)))
 
-;; [eww] Builtin browser
-(use-package eww
+;; [shr] Simple HTML renderer (used by eww, elfeed, etc.)
+(use-package shr
   :config
   (setq shr-max-image-proportion 0.5))
 

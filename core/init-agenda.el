@@ -31,16 +31,19 @@
                             (format-time-string "%Y")))))))
 
 
+(defun +agenda-file-paths (names)
+  "Expand agenda Org filenames NAMES under `org-directory'/agenda/."
+  (mapcar (lambda (name)
+            (expand-file-name (concat "agenda/" name ".org") org-directory))
+          names))
+
 ;; [org-refile]
 (use-package org-refile
   :hook (org-after-refile-insert . save-buffer)
   :init
   ;; Refile clarified inbox items into an action list or a project.
   (setq org-refile-targets
-        `((,(mapcar (lambda (file)
-                      (expand-file-name (concat "agenda/" file) org-directory))
-                    '("actions.org" "work.org" "personal.org"
-                      "routines.org" "someday.org"))
+        `((,(+agenda-file-paths '("actions" "work" "personal" "routines" "someday"))
            :maxlevel . 3))
         org-refile-use-outline-path 'file
         org-outline-path-complete-in-steps nil
@@ -153,29 +156,18 @@ SCHEDULED: %(let ((time (org-read-date t t nil \"First occurrence: \")))
            (deadline (org-get-deadline-time (point)))
            (due (cond ((not repeat) nil)
                       (deadline (time-to-days deadline))
-                      (t (+ (org-time-string-to-absolute (org-entry-get nil "SCHEDULED"))
-                            ;; Use the latest due date of ranges like .+2d/4d.
-                            (if (string-match "/" repeat)
-                                (- (org-habit-duration-to-days (substring repeat (match-end 0)))
-                                   (org-habit-duration-to-days repeat))
-                              0))))))
+                      (t (when-let* ((sched (org-entry-get nil "SCHEDULED")))
+                           (+ (org-time-string-to-absolute sched)
+                              ;; Use the latest due date of ranges like .+2d/4d.
+                              (if (string-match "/" repeat)
+                                  (- (org-habit-duration-to-days (substring repeat (match-end 0)))
+                                     (org-habit-duration-to-days repeat))
+                                0)))))))
       (unless (and due (<= today due (calendar-dayname-on-or-before 0 (+ today 6))))
         (save-excursion (outline-next-heading) (point)))))
   :config
-  (require 'org-habit)
-  ;; Keep event times compact instead of padding them with dots.
-  ;; (setf (nth 2 org-agenda-time-grid) "")
-  ;; Defer indentation until an agenda entry is displayed.
-  (add-hook! org-agenda-after-show-hook
-    (when (and (derived-mode-p 'org-mode)
-               org-startup-indented
-               (not (bound-and-true-p org-indent-mode)))
-      (org-indent-mode 1)))
-
   (setq org-agenda-files
-        (mapcar (lambda (name)
-                  (expand-file-name (concat "agenda/" name ".org") org-directory))
-                '("actions" "calendar" "inbox" "personal" "routines" "someday" "work"))
+        (+agenda-file-paths '("actions" "calendar" "inbox" "personal" "routines" "someday" "work"))
         org-agenda-sticky t
         org-agenda-window-setup 'current-window
         org-agenda-restore-windows-after-quit t
@@ -255,7 +247,7 @@ SCHEDULED: %(let ((time (org-read-date t t nil \"First occurrence: \")))
   (setq calfw-calendar-buffer-name "*Org Calendar*"
         calfw-display-calendar-holidays t)
   (add-hook! calfw-calendar-mode-hook #'+enable-conservative-scrolling)
-  (advice-add 'calfw--render-footer :override (lambda (&rest _) (string))
+  (advice-add 'calfw--render-footer :override (lambda (&rest _) "")
               '((name . hide-calendar-sources))))
 
 (use-package calfw-org
@@ -271,7 +263,6 @@ SCHEDULED: %(let ((time (org-read-date t t nil \"First occurrence: \")))
 (use-package calfw-blocks
   :straight (:host github :repo "haji-ali/calfw-blocks")
   :after calfw-org
-  :demand t
   :preface
   (defun +calfw-event (item start &optional end)
     "Return ITEM as an event, preserving Agenda properties and timing."
@@ -309,6 +300,7 @@ SCHEDULED: %(let ((time (org-read-date t t nil \"First occurrence: \")))
   (defun +agenda-calendar-blocks ()
     "Open Org and subscribed holidays in a weekly time-block view."
     (interactive)
+    (require 'calfw-blocks)
     (+agenda-calendar 'block-week))
   :config
   ;; Normal calfw views pass two arguments; the block toolbar needs four.
@@ -328,14 +320,20 @@ SCHEDULED: %(let ((time (org-read-date t t nil \"First occurrence: \")))
   :preface
   (defvar +appt-refresh-timer nil
     "Timer for deferred appointment refreshes.")
+  (defvar +appt-midnight-timer nil
+    "Daily timer for refreshing appointments after midnight.")
   (defun +appt-refresh ()
     "Schedule one appointment refresh after Emacs becomes idle."
     (when +appt-refresh-timer
       (cancel-timer +appt-refresh-timer))
     (setq +appt-refresh-timer
           (run-with-idle-timer 0.75 nil #'org-agenda-to-appt t)))
-  :hook (((org-capture-after-finalize
-           org-after-todo-state-change) . +appt-refresh))
+  (defun +appt-refresh-on-save-h ()
+    "Refresh appointments when saving an Org agenda file."
+    (when (and (derived-mode-p 'org-mode)
+               (org-agenda-file-p))
+      (+appt-refresh)))
+  :hook ((org-capture-after-finalize org-after-todo-state-change) . +appt-refresh)
   :config
   (setq appt-message-warning-time 15
         appt-display-interval 5
@@ -349,15 +347,14 @@ SCHEDULED: %(let ((time (org-read-date t t nil \"First occurrence: \")))
                    (string-join (ensure-list minutes) "\n")
                    (string-join (ensure-list message) "\n")))))
 
-  (add-hook 'after-save-hook
-            (lambda ()
-              (when (and (derived-mode-p 'org-mode)
-                         (member buffer-file-name org-agenda-files))
-                (+appt-refresh))))
+  (add-hook! after-save-hook #'+appt-refresh-on-save-h)
 
   (appt-activate 1)
   (+appt-refresh)
-  (run-at-time "00:01" 86400 #'+appt-refresh))
+  (when +appt-midnight-timer
+    (cancel-timer +appt-midnight-timer))
+  (setq +appt-midnight-timer
+        (run-at-time "00:01" 86400 #'+appt-refresh)))
 
 
 ;; [org-pomodoro] Clock focused work sessions on the Org task at point.
