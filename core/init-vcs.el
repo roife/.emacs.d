@@ -95,7 +95,20 @@
    ;; Don't display parent/related refs in commit buffers; they are rarely helpful and only add to runtime costs.
    magit-revision-insert-related-refs nil
    magit-diff-use-indicator-faces t
-   magit-diff-highlight-trailing nil)
+   magit-diff-highlight-trailing nil
+   ;; Defer computing folded file diffs in `magit-status' until expanded
+   magit-status-lazy-file-diffs t
+   ;; Refresh only file sections on stage/unstage in `magit-status'
+   magit-stage-incremental-refresh t
+   ;; Refresh background `magit-status' immediately if visible, else lazily on display
+   magit-refresh-status-buffer 'visible
+   ;; Prefetch Git data asynchronously when opening/refreshing `magit-status'
+   magit-status-async-refresh t
+   ;; Avoid opening a potentially large diff buffer automatically on commit
+   magit-commit-show-diff nil)
+
+  ;; Skip `git describe' tag header queries in `magit-status'
+  (remove-hook 'magit-status-headers-hook #'magit-insert-tags-header)
 
   (defun +toggle-magit-difftastic ()
     "Toggle `magit-difftastic-mode' in Magit buffers."
